@@ -48,6 +48,7 @@
             this.btnReport = new DevExpress.XtraBars.BarButtonItem();
             this.btnEditData = new DevExpress.XtraBars.BarButtonItem();
             this.btnAddVirtualGasCollection = new DevExpress.XtraBars.BarButtonItem();
+            this.btnGasCounterExchange = new DevExpress.XtraBars.BarButtonItem();
             this.dtFrom = new DevExpress.XtraBars.BarEditItem();
             this.repositoryItemDateEdit1 = new DevExpress.XtraEditors.Repository.RepositoryItemDateEdit();
             this.dtTo = new DevExpress.XtraBars.BarEditItem();
@@ -192,10 +193,11 @@
             this.btnReport,
             this.btnEditData,
             this.btnAddVirtualGasCollection,
+            this.btnGasCounterExchange,
             this.dtFrom,
             this.dtTo});
             this.ribbonControl1.Location = new System.Drawing.Point(0, 0);
-            this.ribbonControl1.MaxItemId = 12;
+            this.ribbonControl1.MaxItemId = 13;
             this.ribbonControl1.Name = "ribbonControl1";
             this.ribbonControl1.Pages.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPage[] {
             this.ribbonPage1});
@@ -276,6 +278,13 @@
             this.btnAddVirtualGasCollection.Name = "btnAddVirtualGasCollection";
             this.btnAddVirtualGasCollection.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.btnAddVirtualGasCollection_ItemClick);
             // 
+            // btnGasCounterExchange
+            // 
+            this.btnGasCounterExchange.Caption = "Wymiana licznika";
+            this.btnGasCounterExchange.Id = 12;
+            this.btnGasCounterExchange.ImageOptions.SvgImage = ((DevExpress.Utils.Svg.SvgImage)(resources.GetObject("btnAddGasCounter.ImageOptions.SvgImage")));
+            this.btnGasCounterExchange.Name = "btnGasCounterExchange";
+            this.btnGasCounterExchange.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.btnGasCounterExchange_ItemClick);            // 
             // dtFrom
             // 
             this.dtFrom.Edit = this.repositoryItemDateEdit1;
@@ -325,6 +334,7 @@
             this.ribbonPageGroup1.ItemLinks.Add(this.btnLoadData);
             this.ribbonPageGroup1.ItemLinks.Add(this.btnAddGasCounter);
             this.ribbonPageGroup1.ItemLinks.Add(this.btnEditData);
+            this.ribbonPageGroup1.ItemLinks.Add(this.btnGasCounterExchange);
             this.ribbonPageGroup1.ItemLinks.Add(this.btnGetTemperatures);
             this.ribbonPageGroup1.ItemLinks.Add(this.btnPricesSettings);
             this.ribbonPageGroup1.ItemLinks.Add(this.btnAddVirtualGasCollection);
@@ -827,6 +837,7 @@
         private DevExpress.XtraBars.BarButtonItem btnEditData;
         private DevExpress.XtraGrid.Columns.GridColumn c1Automatic;
         private DevExpress.XtraBars.BarButtonItem btnAddVirtualGasCollection;
+        private DevExpress.XtraBars.BarButtonItem btnGasCounterExchange;
         private DevExpress.XtraBars.Docking2010.Views.Tabbed.Document document4;
         private DevExpress.XtraBars.Docking.DockPanel dpBalance;
         private DevExpress.XtraBars.Docking.ControlContainer dockPanel4_Container;

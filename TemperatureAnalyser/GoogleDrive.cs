@@ -2,7 +2,6 @@
 using Google.Apis.Drive.v3;
 using Google.Apis.Services;
 using Google.Apis.Util.Store;
-using RWdll;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -14,7 +13,6 @@ namespace TemperatureAnalyser
     {
         static string[] Scopes = { DriveService.Scope.Drive };
         static string ApplicationName = "TemperatureAnalyser";//"Drive API .NET Quickstart";
-        RWdll.Uniwheels rwdll = new Uniwheels();
         public GoogleDrive()
         {
 
@@ -72,7 +70,7 @@ namespace TemperatureAnalyser
                 {
                     string fn = copiedFile.Name;
                     Console.WriteLine("{0} ({1})", file.Name, file.Id);
-                    rwdll.SaveLogFile(AppDomain.CurrentDomain.BaseDirectory + @"\log.csv", file.Name + ";" + file.Id + "\n");
+                    File.AppendAllText(AppDomain.CurrentDomain.BaseDirectory + @"\log.csv", file.Name + ";" + file.Id + "\n");
                     //FilesResource.CopyRequest cpy = service.Files.Copy()
                     //cpy.Execute();
                     //var getRequest = service.Files.Get(file.Id);

@@ -11,10 +11,120 @@ namespace TemperatureAnalyser
     public class ApplicationConfig
     {
         private SQLiteConnection connection;
+        private static bool gasCounterExchangeTableChecked = false;
+        private const string ExchangeDateFormat = "yyyy-MM-dd";
 
         public ApplicationConfig()
         {
             connection = new SQLiteConnection("Data Source = " + AppDomain.CurrentDomain.BaseDirectory + @"Data\baza.db");
+        }
+
+        private void EnsureGasCounterExchangeTable()
+        {
+            if(gasCounterExchangeTableChecked)
+            {
+                return;
+            }
+
+            string cmdText = "CREATE TABLE IF NOT EXISTS GasCounterExchange (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "exchangedate TEXT NOT NULL, " +
+                "oldcountervalue REAL NOT NULL, " +
+                "newcountervalue REAL NOT NULL, " +
+                "note TEXT, " +
+                "createddatetime TEXT NOT NULL)";
+            try
+            {
+                connection.Open();
+                SQLiteCommand create = new SQLiteCommand(cmdText, connection);
+                create.ExecuteNonQuery();
+                gasCounterExchangeTableChecked = true;
+            } finally
+            {
+                connection?.Close();
+            }
+        }
+
+        public List<DataCollector.GasCounterExchange> GetGasCounterExchanges()
+        {
+            EnsureGasCounterExchangeTable();
+
+            var result = new List<DataCollector.GasCounterExchange>();
+            string cmdText = "SELECT id,exchangedate,oldcountervalue,newcountervalue,note,createddatetime FROM GasCounterExchange ";
+            SQLiteDataReader dr = null;
+            try
+            {
+                connection.Open();
+                SQLiteCommand select = new SQLiteCommand(cmdText, connection);
+                dr = select.ExecuteReader();
+                while(dr.Read())
+                {
+                    result.Add(new DataCollector.GasCounterExchange
+                    {
+                        Id = dr.GetInt32(0),
+                        ExchangeDate = DateTime.ParseExact(dr.GetString(1), ExchangeDateFormat, CultureInfo.InvariantCulture),
+                        OldCounterValue = dr.GetDouble(2),
+                        NewCounterValue = dr.GetDouble(3),
+                        Note = dr.IsDBNull(4) ? string.Empty : dr.GetString(4),
+                        CreatedDatetime = DateTime.Parse(dr.GetString(5), CultureInfo.InvariantCulture)
+                    });
+                }
+            } finally
+            {
+                dr?.Close();
+                connection?.Close();
+            }
+
+            return result.OrderBy(i => i.ExchangeDate).ToList();
+        }
+
+        public void InsertGasCounterExchange(DataCollector.GasCounterExchange exchange)
+        {
+            EnsureGasCounterExchangeTable();
+
+            string cmdText = "INSERT INTO GasCounterExchange (exchangedate,oldcountervalue,newcountervalue,note,createddatetime) VALUES(@exchangedate,@oldcountervalue,@newcountervalue,@note,@createddatetime) ";
+            try
+            {
+                connection.Open();
+                SQLiteCommand insert = new SQLiteCommand(cmdText, connection);
+                insert.Parameters.Add("@exchangedate", DbType.String).Value = exchange.ExchangeDate.Date.ToString(ExchangeDateFormat, CultureInfo.InvariantCulture);
+                insert.Parameters.Add("@oldcountervalue", DbType.Double).Value = exchange.OldCounterValue;
+                insert.Parameters.Add("@newcountervalue", DbType.Double).Value = exchange.NewCounterValue;
+                insert.Parameters.Add("@note", DbType.String).Value = exchange.Note ?? string.Empty;
+                insert.Parameters.Add("@createddatetime", DbType.String).Value = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+                insert.ExecuteNonQuery();
+            } finally
+            {
+                connection?.Close();
+            }
+        }
+
+        public void DeleteGasCounterExchange(int id)
+        {
+            EnsureGasCounterExchangeTable();
+
+            string cmdText = "DELETE FROM GasCounterExchange WHERE id=@id ";
+            try
+            {
+                connection.Open();
+                SQLiteCommand delete = new SQLiteCommand(cmdText, connection);
+                delete.Parameters.Add("@id", DbType.Int32).Value = id;
+                delete.ExecuteNonQuery();
+            } finally
+            {
+                connection?.Close();
+            }
+        }
+
+        /// <summary>
+        /// Wszystkie odczyty licznika (również te sprzed pierwszej wymiany z tabeli GasDataCollectionOld)
+        /// z zużyciem wyliczonym z uwzględnieniem wymian licznika.
+        /// </summary>
+        public List<DataCollector.GasData> GetAllGasUsage()
+        {
+            var data = GetGasUsage();
+            data.AddRange(GetGasUsageBevorConterExchange());
+            return GasCounterExchangeCalculator.CalculateUsage(data, GetGasCounterExchanges());
         }
 
         private DateTime DateTimeConverter(string dt)
@@ -460,11 +570,6 @@ namespace TemperatureAnalyser
                         result.Add(tmp);
                     }
                 }
-
-                for(int i = 0; i < result.Count - 1; i++)
-                {
-                    result[i].Usage = Math.Round((result[i + 1].Value - result[i].Value), 1);
-                }
             } catch(Exception ex)
             {
                 throw ex;
@@ -474,8 +579,7 @@ namespace TemperatureAnalyser
                 connection?.Close();
             }
 
-
-            return result;
+            return GasCounterExchangeCalculator.CalculateUsage(result, GetGasCounterExchanges());
         }
 
         public List<DataCollector.GasData> GetGasUsageBevorConterExchange()
@@ -510,11 +614,6 @@ namespace TemperatureAnalyser
                         result.Add(tmp);
                     }
                 }
-
-                for(int i = 0; i < result.Count - 1; i++)
-                {
-                    result[i].Usage = Math.Round((result[i + 1].Value - result[i].Value), 1);
-                }
             } catch(Exception ex)
             {
                 throw ex;
@@ -524,8 +623,7 @@ namespace TemperatureAnalyser
                 connection?.Close();
             }
 
-
-            return result;
+            return GasCounterExchangeCalculator.CalculateUsage(result, GetGasCounterExchanges());
         }
 
         public List<DataCollector.GasData> GetGasUsage(DateTime dStart, DateTime dEnd)
@@ -564,11 +662,6 @@ namespace TemperatureAnalyser
                         result.Add(tmp);
                     }
                 }
-
-                for(int i = 0; i < result.Count - 1; i++)
-                {
-                    result[i].Usage = Math.Round((result[i + 1].Value - result[i].Value), 1);
-                }
             } catch(Exception ex)
             {
                 throw ex;
@@ -578,8 +671,7 @@ namespace TemperatureAnalyser
                 connection?.Close();
             }
 
-
-            return result;
+            return GasCounterExchangeCalculator.CalculateUsage(result, GetGasCounterExchanges());
         }
 
         public DataCollector.GasData GetTemperatureSettings()
@@ -678,10 +770,13 @@ namespace TemperatureAnalyser
             try
             {
                 var lastGasuUsageValues = GetLastCollectionGasCounter();
+                var exchanges = GetGasCounterExchanges();
                 DateTime lastCollectionDateTime = lastGasuUsageValues.CollectionDatetime;
                 double daysDifference = (collectionDateTime - lastCollectionDateTime).TotalDays;
-                double gasUsage = gasCounter - lastGasuUsageValues.Value;
-                double lastVal = lastGasuUsageValues.Value;
+                // Interpolacja odbywa się na wskazaniu "ciągłym", aby wymiana licznika pomiędzy odczytami nie zaniżała zużycia
+                double lastContinuousVal = GasCounterExchangeCalculator.ToContinuousValue(lastGasuUsageValues.Value, lastCollectionDateTime, exchanges);
+                double currentContinuousVal = GasCounterExchangeCalculator.ToContinuousValue(gasCounter, collectionDateTime, exchanges);
+                double gasUsage = currentContinuousVal - lastContinuousVal;
                 double value = 0;
                 double dailyUsage = gasUsage / daysDifference;
 
@@ -692,7 +787,7 @@ namespace TemperatureAnalyser
                     {
                         value = 0;
                         DateTime dt = lastCollectionDateTime.AddDays(i);
-                        value = lastVal + dailyUsage * i;
+                        value = GasCounterExchangeCalculator.FromContinuousValue(lastContinuousVal + dailyUsage * i, dt, exchanges);
 
 
                         var tmp = new DataCollector.GasData
@@ -735,30 +830,14 @@ namespace TemperatureAnalyser
 
         private DataCollector.GasData GetLastCollectionGasCounter()
         {
-            var result = new DataCollector.GasData();
-            string cmdText = "SELECT  MAX(collectiondatetime),MAX(value) FROM GasDataCollection ";
-            SQLiteDataReader dr = null;
-            try
+            // Wskazanie musi pochodzić z ostatniego odczytu - po wymianie licznika MAX(value) zwracałby wskazanie starego licznika
+            var last = GetGasUsage().LastOrDefault();
+            if(last == null)
             {
-                connection.Open();
-                SQLiteCommand select = new SQLiteCommand(cmdText, connection);
-
-                dr = select.ExecuteReader();
-                if(dr.HasRows)
-                {
-                    dr.Read();
-                    result.CollectionDatetime = dr.IsDBNull(0) ? new DateTime(2000, 1, 1) : dr.GetDateTime(0);
-                    result.Value = dr.GetDouble(1);
-                }
-            } catch(Exception ex)
-            {
-                throw ex;
-            } finally
-            {
-                dr?.Close();
-                connection?.Close();
+                return new DataCollector.GasData { CollectionDatetime = new DateTime(2000, 1, 1), Value = 0 };
             }
-            return result;
+
+            return new DataCollector.GasData { CollectionDatetime = last.CollectionDatetime, Value = last.Value };
         }
 
         public List<DataCollector.Prices> GetPrices(DateTime datetime)
@@ -823,13 +902,10 @@ namespace TemperatureAnalyser
             {
                 // result = Definition();
                 var prices = GetPrices(datetime).Where(i => i.year == datetime.Year && i.month == datetime.Month).ToList();
-                var gasUsage = GetGasUsage();
-                var gasUsageBevorCounterExchange = GetGasUsageBevorConterExchange();
+                var gasUsage = GetAllGasUsage();
                 int daysInMonth = DateTime.DaysInMonth(datetime.Year, datetime.Month);
-                var maxCounterValue = gasUsage.Select(i => i.Value).DefaultIfEmpty().Max();
+                var maxCounterValue = gasUsage.Select(i => i.Value).DefaultIfEmpty().Last();
                 //int currentDayCount = DateTime.Now.Day;
-
-                gasUsage.AddRange(gasUsageBevorCounterExchange);
 
                 var gasUsageCurrentSelectedMonth = gasUsage.Where(i => i.Month == datetime.Month && i.Year == datetime.Year).ToList();
                 //var lastDayInPreviousMonth = gasUsage.Where(i=>i.)
