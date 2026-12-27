@@ -33,7 +33,7 @@
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <PropertyGroup>
-    <ApplicationIcon>temperatura.ico</ApplicationIcon>
+    <ApplicationIcon>Images\temperatura.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="DevExpress.BonusSkins.v21.2" />
@@ -195,7 +195,6 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="Images\temperatura.ico" />
-    <Content Include="temperatura.ico" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it.
