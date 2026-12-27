@@ -155,11 +155,9 @@ namespace TemperatureAnalyser
             //dEnd = DateTime.Now;
             //var dif = (dEnd- dStart).TotalSeconds;
 
-            var gasUsage = apc.GetGasUsage();
-            var gasUsageBevoreCounterExchange = apc.GetGasUsageBevorConterExchange();
+            var gasUsage = apc.GetAllGasUsage();
             var avaragesTem = apc.AvarageTemperatures(temperatures);
             var balance = gi.GetDataImprooveds();
-            gasUsage.AddRange(gasUsageBevoreCounterExchange);
             var averagesByDate = avaragesTem.ToDictionary(item => item.Date.Date, item => item.AvarageDailyTemperature);
             foreach (var i in gasUsage)
             {
@@ -295,6 +293,16 @@ namespace TemperatureAnalyser
         {
             Forms.VirtualGasCollectionForm frm = new Forms.VirtualGasCollectionForm();
             frm.ShowDialog();
+        }
+
+        private void btnGasCounterExchange_ItemClick(object sender, DevExpress.XtraBars.ItemClickEventArgs e)
+        {
+            Forms.GasCounterExchangeForm frm = new Forms.GasCounterExchangeForm();
+            frm.ShowDialog();
+            if (frm.DataChanged)
+            {
+                UpdateData();
+            }
         }
     }
 }

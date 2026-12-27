@@ -108,6 +108,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="ApplicationConfig.cs" />
+    <Compile Include="DataCollector\GasCounterExchange.cs" />
     <Compile Include="DataCollector\GasData.cs" />
     <Compile Include="DataCollector\GasDataImprooved.cs" />
     <Compile Include="DataCollector\Prices.cs" />
@@ -117,6 +118,12 @@
     </Compile>
     <Compile Include="Forms\AddGasCountercs.Designer.cs">
       <DependentUpon>AddGasCountercs.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\GasCounterExchangeForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\GasCounterExchangeForm.Designer.cs">
+      <DependentUpon>GasCounterExchangeForm.cs</DependentUpon>
     </Compile>
     <Compile Include="Forms\PricesSettingsForm.cs">
       <SubType>Form</SubType>
@@ -142,6 +149,7 @@
     <Compile Include="Forms\VirtualGasCollectionForm.Designer.cs">
       <DependentUpon>VirtualGasCollectionForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="GasCounterExchangeCalculator.cs" />
     <Compile Include="GasImprooved.cs" />
     <Compile Include="GoogleDrive.cs" />
     <Compile Include="Program.cs" />
