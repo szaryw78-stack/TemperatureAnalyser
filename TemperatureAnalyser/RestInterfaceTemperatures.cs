@@ -1,6 +1,7 @@
 ﻿using DevExpress.XtraEditors;
 using System;
 using System.Collections.Generic;
+using System.Configuration;
 using System.Globalization;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -10,8 +11,8 @@ namespace TemperatureAnalyser
 {
     public class RestInterfaceTemperatures
     {
-        private static string token = "NjljMjNmZDY3MzdiMDEzODY2ZmZhY2M3NmY1NmVhMmQ4MTEzYjU4YjBlZjVhMmNjMjNmZTE5MDU1N2M4MmE1Yg.aHR0cHM6Ly9zdnI2Mi5zdXBsYS5vcmc=";
-        private static string url = "https://svr62.supla.org/api/v2.3.0/channels/4098/measurement-logs";
+        private static readonly string token = ConfigurationManager.AppSettings["SuplaToken"];
+        private static readonly string url = ConfigurationManager.AppSettings["SuplaUrl"];
         public RestInterfaceTemperatures()
         {
 
@@ -22,6 +23,13 @@ namespace TemperatureAnalyser
         {
             var result = new List<DataCollector.TemperaturesData>();
             var temperatures = new List<Temperatures>();
+
+            if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(url))
+            {
+                XtraMessageBox.Show("Brak konfiguracji API Supla (SuplaToken / SuplaUrl).\nUzupełnij plik secrets.config obok pliku TemperatureAnalyser.exe - wzór w secrets.config.example.",
+                    "BŁĄD", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return result;
+            }
 
             try
             {

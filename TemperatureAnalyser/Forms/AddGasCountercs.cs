@@ -1,6 +1,8 @@
 ﻿using DevExpress.XtraEditors;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
 
 namespace TemperatureAnalyser.Forms
 {
@@ -41,6 +43,7 @@ namespace TemperatureAnalyser.Forms
 
                 textEdit2.Text = row.Zone1.ToString();
                 textEdit3.Text = row.Zone2.ToString();
+                memoNote.Text = row.memoNote ?? string.Empty;
 
 
             }
@@ -74,6 +77,11 @@ namespace TemperatureAnalyser.Forms
 
                 if (!edit)
                 {
+                    if (!ConfirmCounterDecrease(dt, gasCounter))
+                    {
+                        return;
+                    }
+
                     result = apc.CalculateUsage(dt, gasCounter, fireplace, zone1, zone2,mNote);
                     //result.Add(new DataCollector.GasData { CollectionDatetime = dt, Value = gasCounter, Fireplace = fireplace, Zone1 = zone1, Zone2 = zone2 });
                     apc.InsertGasUsage(result);
@@ -89,6 +97,7 @@ namespace TemperatureAnalyser.Forms
                     data.Zone2 = zone2;
                     data.Id = row.Id;
                     data.memoNote = mNote;
+                    data.IsFromOldTable = row.IsFromOldTable;
                     apc.UpdateGasUsage(data);
                     XtraMessageBox.Show("Dane zostały zaktualizowane");
 
@@ -102,6 +111,41 @@ namespace TemperatureAnalyser.Forms
                 throw ex;
             }
 
+        }
+
+        /// <summary>
+        /// Wskazanie mniejsze od poprzedniego oznacza wymianę licznika - bez jej zarejestrowania zużycie byłoby ujemne.
+        /// </summary>
+        private bool ConfirmCounterDecrease(DateTime dt, double gasCounter)
+        {
+            while (true)
+            {
+                var previous = apc.GetAllGasUsage().LastOrDefault(i => i.CollectionDatetime.Date < dt);
+                if (previous == null || gasCounter >= previous.Value
+                    || GasCounterExchangeCalculator.HasExchangeBetween(previous.CollectionDatetime, dt, apc.GetGasCounterExchanges()))
+                {
+                    return true;
+                }
+
+                var res = XtraMessageBox.Show(
+                    "Wskazanie " + gasCounter + " jest mniejsze od poprzedniego odczytu (" + previous.Value + " z dnia "
+                    + previous.CollectionDatetime.ToShortDateString() + "), a nie zarejestrowano wymiany licznika.\n\n"
+                    + "Czy chcesz teraz zarejestrować wymianę licznika?",
+                    "UWAGA", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                if (res != DialogResult.Yes)
+                {
+                    return false;
+                }
+
+                using (var frm = new GasCounterExchangeForm())
+                {
+                    frm.ShowDialog(this);
+                    if (!frm.DataChanged)
+                    {
+                        return false;
+                    }
+                }
+            }
         }
 
         private void btnCancel_Click(object sender, EventArgs e)

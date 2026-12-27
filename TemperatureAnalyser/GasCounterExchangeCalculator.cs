@@ -35,6 +35,15 @@ namespace TemperatureAnalyser
         }
 
         /// <summary>
+        /// Czy pomiędzy odczytem z dnia previousDate a odczytem z dnia nextDate zarejestrowano wymianę licznika.
+        /// </summary>
+        public static bool HasExchangeBetween(DateTime previousDate, DateTime nextDate, IEnumerable<DataCollector.GasCounterExchange> exchanges)
+        {
+            return exchanges != null
+                && exchanges.Any(e => e.ExchangeDate.Date >= previousDate.Date && e.ExchangeDate.Date < nextDate.Date);
+        }
+
+        /// <summary>
         /// Sortuje odczyty po dacie i wylicza zużycie (Usage) każdego odczytu jako różnicę do odczytu następnego.
         /// </summary>
         public static List<DataCollector.GasData> CalculateUsage(List<DataCollector.GasData> data, IList<DataCollector.GasCounterExchange> exchanges)
