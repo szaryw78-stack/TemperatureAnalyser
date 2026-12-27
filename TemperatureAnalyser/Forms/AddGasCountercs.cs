@@ -97,7 +97,6 @@ namespace TemperatureAnalyser.Forms
                     data.Zone2 = zone2;
                     data.Id = row.Id;
                     data.memoNote = mNote;
-                    data.IsFromOldTable = row.IsFromOldTable;
                     apc.UpdateGasUsage(data);
                     XtraMessageBox.Show("Dane zostały zaktualizowane");
 
@@ -120,7 +119,7 @@ namespace TemperatureAnalyser.Forms
         {
             while (true)
             {
-                var previous = apc.GetAllGasUsage().LastOrDefault(i => i.CollectionDatetime.Date < dt);
+                var previous = apc.GetGasUsage().LastOrDefault(i => i.CollectionDatetime.Date < dt);
                 if (previous == null || gasCounter >= previous.Value
                     || GasCounterExchangeCalculator.HasExchangeBetween(previous.CollectionDatetime, dt, apc.GetGasCounterExchanges()))
                 {

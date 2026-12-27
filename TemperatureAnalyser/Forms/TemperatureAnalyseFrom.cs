@@ -155,7 +155,7 @@ namespace TemperatureAnalyser
             //dEnd = DateTime.Now;
             //var dif = (dEnd- dStart).TotalSeconds;
 
-            var gasUsage = apc.GetAllGasUsage();
+            var gasUsage = apc.GetGasUsage();
             var avaragesTem = apc.AvarageTemperatures(temperatures);
             var balance = gi.GetDataImprooveds();
             var averagesByDate = avaragesTem.ToDictionary(item => item.Date.Date, item => item.AvarageDailyTemperature);

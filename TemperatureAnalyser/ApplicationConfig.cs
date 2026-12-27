@@ -12,6 +12,7 @@ namespace TemperatureAnalyser
     {
         private SQLiteConnection connection;
         private static bool gasCounterExchangeTableChecked = false;
+        private static bool gasDataMergeChecked = false;
         private const string ExchangeDateFormat = "yyyy-MM-dd";
 
         public ApplicationConfig()
@@ -39,6 +40,49 @@ namespace TemperatureAnalyser
                 SQLiteCommand create = new SQLiteCommand(cmdText, connection);
                 create.ExecuteNonQuery();
                 gasCounterExchangeTableChecked = true;
+            } finally
+            {
+                connection?.Close();
+            }
+        }
+
+        /// <summary>
+        /// Jednorazowe przeniesienie odczytów sprzed pierwszej wymiany licznika (tabela GasDataCollectionOld) do GasDataCollection.
+        /// Przed migracją tworzona jest kopia pliku bazy, a stara tabela zostaje zachowana pod nazwą GasDataCollectionOld_scalona.
+        /// </summary>
+        private void EnsureGasDataMerged()
+        {
+            if(gasDataMergeChecked)
+            {
+                return;
+            }
+
+            try
+            {
+                connection.Open();
+                var check = new SQLiteCommand("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='GasDataCollectionOld'", connection);
+                bool oldTableExists = Convert.ToInt32(check.ExecuteScalar()) > 0;
+                connection.Close();
+
+                if(oldTableExists)
+                {
+                    string dbFile = new SQLiteConnectionStringBuilder(connection.ConnectionString).DataSource.Trim();
+                    File.Copy(dbFile, Path.Combine(Path.GetDirectoryName(dbFile), "baza_przed_scaleniem_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".db"));
+
+                    connection.Open();
+                    using(var transaction = connection.BeginTransaction())
+                    {
+                        // Odczyt z dnia wymiany należy do starego licznika - początkowe wskazanie nowego jest zapisane w GasCounterExchange
+                        new SQLiteCommand("DELETE FROM GasDataCollection WHERE substr(collectiondatetime,1,10) IN " +
+                            "(SELECT substr(collectiondatetime,1,10) FROM GasDataCollectionOld)", connection, transaction).ExecuteNonQuery();
+                        new SQLiteCommand("INSERT INTO GasDataCollection (collectiondatetime,value,fireplace,createddatetime,zone1,zone2,automatic,note) " +
+                            "SELECT collectiondatetime,value,fireplace,createddatetime,zone1,zone2,automatic,note FROM GasDataCollectionOld ORDER BY id", connection, transaction).ExecuteNonQuery();
+                        new SQLiteCommand("ALTER TABLE GasDataCollectionOld RENAME TO GasDataCollectionOld_scalona", connection, transaction).ExecuteNonQuery();
+                        transaction.Commit();
+                    }
+                }
+
+                gasDataMergeChecked = true;
             } finally
             {
                 connection?.Close();
@@ -114,20 +158,6 @@ namespace TemperatureAnalyser
             {
                 connection?.Close();
             }
-        }
-
-        /// <summary>
-        /// Wszystkie odczyty licznika (również te sprzed pierwszej wymiany z tabeli GasDataCollectionOld)
-        /// z zużyciem wyliczonym z uwzględnieniem wymian licznika.
-        /// </summary>
-        public List<DataCollector.GasData> GetAllGasUsage()
-        {
-            var oldData = GetGasUsageBevorConterExchange();
-            var oldDates = new HashSet<DateTime>(oldData.Select(i => i.CollectionDatetime.Date));
-            // Odczyt z dnia wymiany należy do starego licznika - jeżeli ten sam dzień jest w obu tabelach, pomijamy odczyt nowego licznika
-            var data = GetGasUsage().Where(i => !oldDates.Contains(i.CollectionDatetime.Date)).ToList();
-            data.AddRange(oldData);
-            return GasCounterExchangeCalculator.CalculateUsage(data, GetGasCounterExchanges());
         }
 
         private DateTime DateTimeConverter(string dt)
@@ -543,6 +573,8 @@ namespace TemperatureAnalyser
 
         public List<DataCollector.GasData> GetGasUsage()
         {
+            EnsureGasDataMerged();
+
             var result = new List<DataCollector.GasData>();
             string cmdText = "SELECT id,collectiondatetime,value,fireplace,createddatetime,zone1,zone2,automatic,note FROM GasDataCollection ORDER BY collectiondatetime  ";
             SQLiteDataReader dr = null;
@@ -585,56 +617,11 @@ namespace TemperatureAnalyser
             return GasCounterExchangeCalculator.CalculateUsage(result, GetGasCounterExchanges());
         }
 
-        public List<DataCollector.GasData> GetGasUsageBevorConterExchange()
-        {
-            var result = new List<DataCollector.GasData>();
-            string cmdText = "SELECT id,collectiondatetime,value,fireplace,createddatetime,zone1,zone2,automatic,note FROM GasDataCollectionOld ORDER BY collectiondatetime  ";
-            SQLiteDataReader dr = null;
-            try
-            {
-                connection.Open();
-                SQLiteCommand select = new SQLiteCommand(cmdText, connection);
-
-                dr = select.ExecuteReader();
-                if(dr.HasRows)
-                {
-                    while(dr.Read())
-                    {
-                        var tmp = new DataCollector.GasData
-                        {
-                            Id = dr.GetInt32(0),
-                            CollectionDatetime = Convert.ToDateTime(dr.GetString(1)),
-                            Value = dr.GetDouble(2),
-                            Fireplace = dr.GetInt32(3),
-                            CreatedDatetime = Convert.ToDateTime(dr.GetString(4)),
-                            Month = Convert.ToDateTime(dr.GetString(1)).Month,
-                            Year = Convert.ToDateTime(dr.GetString(1)).Year,
-                            Zone1 = dr.IsDBNull(5) ? 0 : dr.GetDouble(5),
-                            Zone2 = dr.IsDBNull(6) ? 0 : dr.GetDouble(6),
-                            automatic = dr.GetInt32(7),
-                            memoNote = dr.IsDBNull(8) ? string.Empty : dr.GetString(8),
-                            IsFromOldTable = true
-                        };
-                        result.Add(tmp);
-                    }
-                }
-            } catch(Exception ex)
-            {
-                throw ex;
-            } finally
-            {
-                dr?.Close();
-                connection?.Close();
-            }
-
-            return GasCounterExchangeCalculator.CalculateUsage(result, GetGasCounterExchanges());
-        }
-
         public List<DataCollector.GasData> GetGasUsage(DateTime dStart, DateTime dEnd)
         {
             // Filtrowanie po wyliczeniu zużycia na pełnych danych - zużycie ostatniego dnia zakresu wymaga odczytu z dnia następnego,
             // a daty w bazie są zapisane jako tekst zależny od ustawień regionalnych, więc nie można ich porównywać w SQL
-            return GetAllGasUsage()
+            return GetGasUsage()
                 .Where(i => i.CollectionDatetime.Date >= dStart.Date && i.CollectionDatetime.Date <= dEnd.Date)
                 .ToList();
         }
@@ -642,7 +629,7 @@ namespace TemperatureAnalyser
         public DataCollector.GasData GetTemperatureSettings()
         {
             var result = new DataCollector.GasData();
-            string cmdText = "SELECT  zone1,zone2 FROM GasDataCollection ORDER BY Id DESC  LIMIT 1 ";
+            string cmdText = "SELECT  zone1,zone2 FROM GasDataCollection ORDER BY collectiondatetime DESC, id DESC LIMIT 1 ";
             SQLiteDataReader dr = null;
             try
             {
@@ -670,15 +657,9 @@ namespace TemperatureAnalyser
             return result;
         }
 
-        // Odczyty sprzed kwietniowej wymiany licznika są w osobnej tabeli, a ich id mogą się pokrywać z id w GasDataCollection
-        private static string GasTableName(DataCollector.GasData data)
-        {
-            return data.IsFromOldTable ? "GasDataCollectionOld" : "GasDataCollection";
-        }
-
         public void UpdateGasUsage(DataCollector.GasData data)
         {
-            string cmdText = "UPDATE " + GasTableName(data) + " SET collectiondatetime=@cdt,value=@val,fireplace=@fp,createddatetime=@dt,zone1=@z1,zone2=@z2,note=@note WHERE id=@id";
+            string cmdText = "UPDATE GasDataCollection SET collectiondatetime=@cdt,value=@val,fireplace=@fp,createddatetime=@dt,zone1=@z1,zone2=@z2,note=@note WHERE id=@id";
             try
             {
                 connection.Open();
@@ -712,7 +693,7 @@ namespace TemperatureAnalyser
                 connection.Open();
                 foreach(var item in gas)
                 {
-                    SQLiteCommand update = new SQLiteCommand("UPDATE " + GasTableName(item) + " SET fireplace=@fp WHERE id=@id ", connection);
+                    SQLiteCommand update = new SQLiteCommand("UPDATE GasDataCollection SET fireplace=@fp WHERE id=@id ", connection);
                     update.Parameters.Add("@fp", System.Data.DbType.Int32).Value = item.Fireplace;
                     update.Parameters.Add("@id", System.Data.DbType.Int32).Value = item.Id;
                     update.ExecuteNonQuery();
@@ -871,7 +852,7 @@ namespace TemperatureAnalyser
             {
                 // result = Definition();
                 var prices = GetPrices(datetime).Where(i => i.year == datetime.Year && i.month == datetime.Month).ToList();
-                var gasUsage = GetAllGasUsage();
+                var gasUsage = GetGasUsage();
                 int daysInMonth = DateTime.DaysInMonth(datetime.Year, datetime.Month);
                 var maxCounterValue = gasUsage.Select(i => i.Value).DefaultIfEmpty().Last();
                 //int currentDayCount = DateTime.Now.Day;

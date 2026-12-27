@@ -1,5 +1,4 @@
 ﻿using System;
-using System.ComponentModel;
 
 namespace TemperatureAnalyser.DataCollector
 {
@@ -17,11 +16,6 @@ namespace TemperatureAnalyser.DataCollector
         public double Zone2 { get; set; }
         public int automatic { get; set; }
         public string memoNote { get; set; }
-        /// <summary>
-        /// Odczyt pochodzi z tabeli GasDataCollectionOld (dane sprzed kwietniowej wymiany licznika).
-        /// </summary>
-        [Browsable(false)]
-        public bool IsFromOldTable { get; set; }
 
     }
 }
