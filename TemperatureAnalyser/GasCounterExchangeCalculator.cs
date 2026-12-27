@@ -8,7 +8,7 @@ namespace TemperatureAnalyser
     /// Wyliczenia zużycia gazu uwzględniające wymiany licznika.
     /// Wskazanie licznika jest sprowadzane do "ciągłego" wskazania (jakby licznik nigdy nie był wymieniany)
     /// przez dodanie przesunięcia równego sumie (wskazanie końcowe starego - wskazanie początkowe nowego)
-    /// dla wszystkich wymian, które nastąpiły do danego dnia włącznie.
+    /// dla wszystkich wymian, które nastąpiły przed danym dniem (odczyt z dnia wymiany dotyczy jeszcze starego licznika).
     /// </summary>
     public static class GasCounterExchangeCalculator
     {
@@ -20,7 +20,7 @@ namespace TemperatureAnalyser
             }
 
             return exchanges
-                .Where(e => e.ExchangeDate.Date <= date.Date)
+                .Where(e => e.ExchangeDate.Date < date.Date)
                 .Sum(e => e.OldCounterValue - e.NewCounterValue);
         }
 

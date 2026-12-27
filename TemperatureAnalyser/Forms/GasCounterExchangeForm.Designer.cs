@@ -55,7 +55,7 @@ namespace TemperatureAnalyser.Forms
             this.labelControl1.Location = new System.Drawing.Point(12, 12);
             this.labelControl1.Name = "labelControl1";
             this.labelControl1.TabIndex = 0;
-            this.labelControl1.Text = "Data wymiany (odczyty od tego dnia dotyczą nowego licznika)";
+            this.labelControl1.Text = "Data wymiany (odczyt z tego dnia = końcowe wskazanie starego licznika)";
             // 
             // dtExchangeDate
             // 

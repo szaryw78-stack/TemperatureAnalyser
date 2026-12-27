@@ -6,7 +6,7 @@ namespace TemperatureAnalyser.DataCollector
     {
         public int Id { get; set; }
         /// <summary>
-        /// Dzień wymiany licznika. Odczyty z tego dnia i późniejsze dotyczą nowego licznika.
+        /// Dzień wymiany licznika. Odczyt z tego dnia dotyczy jeszcze starego licznika, odczyty od dnia następnego - nowego.
         /// </summary>
         public DateTime ExchangeDate { get; set; }
         /// <summary>
