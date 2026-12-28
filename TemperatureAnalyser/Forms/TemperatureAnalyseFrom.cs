@@ -4,6 +4,8 @@ using DevExpress.XtraGrid.Views.Base;
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace TemperatureAnalyser
@@ -13,6 +15,8 @@ namespace TemperatureAnalyser
         ApplicationConfig apc = new ApplicationConfig();
         RestInterfaceTemperatures rst = new RestInterfaceTemperatures();
         GasImprooved gi = new GasImprooved();
+        readonly CloudSync.TursoSync cloudSync = new CloudSync.TursoSync();
+        bool closeAfterCloudSync;
         public Form1()
         {
             InitializeComponent();
@@ -84,6 +88,7 @@ namespace TemperatureAnalyser
             {
                 apc.InsertTemperatures(data);
                 var avarage = apc.AvarageTemperatures(data);
+                SyncWithCloudInBackground();
                 XtraMessageBox.Show("Import danych zakończony pomyślnie", "INFO", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
 
@@ -303,6 +308,76 @@ namespace TemperatureAnalyser
             {
                 UpdateData();
             }
+        }
+
+        private async void btnCloudSync_ItemClick(object sender, DevExpress.XtraBars.ItemClickEventArgs e)
+        {
+            if (!cloudSync.IsConfigured)
+            {
+                XtraMessageBox.Show("Synchronizacja z chmurą nie jest skonfigurowana.\nUzupełnij TursoUrl i TursoToken w pliku secrets.config obok pliku TemperatureAnalyser.exe - wzór w secrets.config.example.",
+                    "INFO", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            btnCloudSync.Enabled = false;
+            try
+            {
+                var result = await Task.Run(() => cloudSync.SyncAsync(CancellationToken.None));
+                if (result == null)
+                    XtraMessageBox.Show("Synchronizacja z chmurą jest już w toku. Spróbuj ponownie za chwilę.", "INFO", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                else
+                    XtraMessageBox.Show("Synchronizacja z chmurą zakończona pomyślnie.\n\n" + result, "INFO", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                XtraMessageBox.Show("Nie udało się zsynchronizować danych z chmurą (brak internetu lub błąd Turso). Dane są bezpieczne lokalnie.\n\n" + ex.GetBaseException().Message,
+                    "BŁĄD", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                btnCloudSync.Enabled = true;
+            }
+        }
+
+        private async void SyncWithCloudInBackground()
+        {
+            if (!cloudSync.IsConfigured)
+                return;
+            try
+            {
+                await Task.Run(() => cloudSync.SyncAsync(CancellationToken.None));
+            }
+            catch (Exception ex)
+            {
+                if (!IsDisposed)
+                    XtraMessageBox.Show("Automatyczna synchronizacja z chmurą nie powiodła się. Dane są bezpieczne lokalnie i zostaną wysłane przy następnej synchronizacji.\n\n" + ex.GetBaseException().Message,
+                        "INFO", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private async void Form1_FormClosing(object sender, FormClosingEventArgs e)
+        {
+            if (closeAfterCloudSync || !cloudSync.IsConfigured || e.CloseReason == CloseReason.WindowsShutDown || e.CloseReason == CloseReason.TaskManagerClosing)
+                return;
+
+            // Wstrzymujemy zamknięcie, synchronizujemy (maks. 30 s) i zamykamy ponownie.
+            e.Cancel = true;
+            closeAfterCloudSync = true;
+            Enabled = false;
+            UseWaitCursor = true;
+            Text += " | synchronizacja z chmurą przed zamknięciem...";
+            using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
+            {
+                try
+                {
+                    await Task.Run(() => cloudSync.SyncAsync(cts.Token));
+                }
+                catch (Exception)
+                {
+                    // Brak sieci / przekroczony czas - dane zostaną wysłane przy następnej synchronizacji.
+                }
+            }
+            Close();
         }
     }
 }

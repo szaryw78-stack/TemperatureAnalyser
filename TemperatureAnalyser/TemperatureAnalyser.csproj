@@ -88,6 +88,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="ApplicationConfig.cs" />
+    <Compile Include="CloudSync\TursoSync.cs" />
     <Compile Include="DataCollector\GasCounterExchange.cs" />
     <Compile Include="DataCollector\GasData.cs" />
     <Compile Include="DataCollector\GasDataImprooved.cs" />

@@ -49,6 +49,7 @@
             this.btnEditData = new DevExpress.XtraBars.BarButtonItem();
             this.btnAddVirtualGasCollection = new DevExpress.XtraBars.BarButtonItem();
             this.btnGasCounterExchange = new DevExpress.XtraBars.BarButtonItem();
+            this.btnCloudSync = new DevExpress.XtraBars.BarButtonItem();
             this.dtFrom = new DevExpress.XtraBars.BarEditItem();
             this.repositoryItemDateEdit1 = new DevExpress.XtraEditors.Repository.RepositoryItemDateEdit();
             this.dtTo = new DevExpress.XtraBars.BarEditItem();
@@ -194,10 +195,11 @@
             this.btnEditData,
             this.btnAddVirtualGasCollection,
             this.btnGasCounterExchange,
+            this.btnCloudSync,
             this.dtFrom,
             this.dtTo});
             this.ribbonControl1.Location = new System.Drawing.Point(0, 0);
-            this.ribbonControl1.MaxItemId = 13;
+            this.ribbonControl1.MaxItemId = 14;
             this.ribbonControl1.Name = "ribbonControl1";
             this.ribbonControl1.Pages.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPage[] {
             this.ribbonPage1});
@@ -284,7 +286,16 @@
             this.btnGasCounterExchange.Id = 12;
             this.btnGasCounterExchange.ImageOptions.SvgImage = ((DevExpress.Utils.Svg.SvgImage)(resources.GetObject("btnAddGasCounter.ImageOptions.SvgImage")));
             this.btnGasCounterExchange.Name = "btnGasCounterExchange";
-            this.btnGasCounterExchange.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.btnGasCounterExchange_ItemClick);            // 
+            this.btnGasCounterExchange.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(            this.btnGasCounterExchange_ItemClick);
+                        // 
+                        // btnCloudSync
+                        // 
+                        this.btnCloudSync.Caption = "Synchronizuj z chmurą";
+                        this.btnCloudSync.Id = 13;
+                        this.btnCloudSync.ImageOptions.SvgImage = ((DevExpress.Utils.Svg.SvgImage)(resources.GetObject("btnGetTemperatures.ImageOptions.SvgImage")));
+                        this.btnCloudSync.Name = "btnCloudSync";
+                        this.btnCloudSync.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.btnCloudSync_ItemClick);
+                        // 
             // dtFrom
             // 
             this.dtFrom.Edit = this.repositoryItemDateEdit1;
@@ -338,6 +349,7 @@
             this.ribbonPageGroup1.ItemLinks.Add(this.btnGetTemperatures);
             this.ribbonPageGroup1.ItemLinks.Add(this.btnPricesSettings);
             this.ribbonPageGroup1.ItemLinks.Add(this.btnAddVirtualGasCollection);
+            this.ribbonPageGroup1.ItemLinks.Add(this.btnCloudSync);
             this.ribbonPageGroup1.ItemLinks.Add(this.barButtonItem1);
             this.ribbonPageGroup1.ItemLinks.Add(this.btnClose);
             this.ribbonPageGroup1.Name = "ribbonPageGroup1";
@@ -754,6 +766,7 @@
             this.Ribbon = this.ribbonControl1;
             this.Text = "Rejestracja temperatury oraz stanu licznika gazu";
             this.Load += new System.EventHandler(this.Form1_Load);
+            this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.Form1_FormClosing);
             ((System.ComponentModel.ISupportInitialize)(this.documentGroup1)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.document3)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.document2)).EndInit();
@@ -838,6 +851,7 @@
         private DevExpress.XtraGrid.Columns.GridColumn c1Automatic;
         private DevExpress.XtraBars.BarButtonItem btnAddVirtualGasCollection;
         private DevExpress.XtraBars.BarButtonItem btnGasCounterExchange;
+        private DevExpress.XtraBars.BarButtonItem btnCloudSync;
         private DevExpress.XtraBars.Docking2010.Views.Tabbed.Document document4;
         private DevExpress.XtraBars.Docking.DockPanel dpBalance;
         private DevExpress.XtraBars.Docking.ControlContainer dockPanel4_Container;
