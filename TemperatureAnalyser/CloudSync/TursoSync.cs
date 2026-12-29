@@ -18,7 +18,8 @@ namespace TemperatureAnalyser.CloudSync
 {
     /// <summary>
     /// Jednokierunkowa synchronizacja lokalnej bazy SQLite do Turso (libSQL) przez HTTP API v2 (/v2/pipeline).
-    /// TemperatureData jest wysyłana przyrostowo (id &gt; MAX(id) w chmurze), pozostałe tabele są w całości odzwierciedlane.
+    /// TemperatureData jest wysyłana przyrostowo (id &gt; MAX(id) w chmurze), pozostałe tabele są porównywane z chmurą
+    /// i wysyłane są tylko różnice (dodane, zmienione i usunięte wiersze).
     /// </summary>
     public class TursoSync
     {
@@ -88,7 +89,7 @@ namespace TemperatureAnalyser.CloudSync
                     {
                         if (!LocalTableExists(local, table))
                             continue;
-                        result.MirroredRows += await MirrorTableAsync(http, local, table, cancellationToken).ConfigureAwait(false);
+                        result.Tables[table] = await MirrorTableAsync(http, local, table, cancellationToken).ConfigureAwait(false);
                     }
 
                     if (LocalTableExists(local, IncrementalTable))
@@ -143,17 +144,82 @@ namespace TemperatureAnalyser.CloudSync
                 await ExecuteBatchAsync(http, statements, false, ct).ConfigureAwait(false);
         }
 
-        private async Task<int> MirrorTableAsync(HttpClient http, SQLiteConnection local, string table, CancellationToken ct)
+        private async Task<TableChanges> MirrorTableAsync(HttpClient http, SQLiteConnection local, string table, CancellationToken ct)
         {
             List<string> columns;
-            var rows = ReadRows(local, "SELECT * FROM " + Quote(table) + " ORDER BY rowid", null, out columns);
+            var localRows = ReadRows(local, "SELECT * FROM " + Quote(table) + " ORDER BY id", null, out columns);
+            int idIndex = columns.FindIndex(c => string.Equals(c, "id", StringComparison.OrdinalIgnoreCase));
+            if (idIndex < 0)
+                throw new TursoSyncException("Tabela " + table + " nie ma kolumny id.");
 
-            var statements = new List<JObject> { Stmt("DELETE FROM " + Quote(table), null) };
-            statements.AddRange(BuildInserts(table, columns, rows, "INSERT"));
+            var remoteResult = await ExecuteBatchAsync(http, new List<JObject> { Stmt("SELECT " + string.Join(", ", columns.Select(Quote)) + " FROM " + Quote(table), null) }, false, ct).ConfigureAwait(false);
+            var remoteRows = new Dictionary<string, string>();
+            foreach (JArray row in (remoteResult[0]?["rows"] as JArray) ?? new JArray())
+            {
+                var normalized = new JArray(row.Select(v => NormalizeHranaValue((JObject)v)));
+                remoteRows[RowKey(normalized[idIndex])] = normalized.ToString(Formatting.None);
+            }
 
-            // Cała tabela w jednej transakcji - w chmurze nigdy nie zostanie częściowo usunięta.
+            var changes = new TableChanges();
+            var toUpsert = new List<object[]>();
+            var localIds = new HashSet<string>();
+            foreach (var row in localRows)
+            {
+                var values = new JArray(row.Select(ToHranaValue));
+                string id = RowKey(values[idIndex]);
+                localIds.Add(id);
+
+                string remoteRow;
+                if (!remoteRows.TryGetValue(id, out remoteRow))
+                    changes.Added++;
+                else if (remoteRow != values.ToString(Formatting.None))
+                    changes.Updated++;
+                else
+                    continue;
+                toUpsert.Add(row);
+            }
+
+            var toDelete = remoteRows.Keys.Where(id => !localIds.Contains(id)).ToList();
+            changes.Deleted = toDelete.Count;
+
+            if (changes.Total == 0)
+                return changes;
+
+            var statements = new List<JObject>();
+            for (int start = 0; start < toDelete.Count; start += MaxArgsPerStatement)
+            {
+                var chunk = toDelete.Skip(start).Take(MaxArgsPerStatement).ToList();
+                var args = new JArray(chunk.Select(id => (JToken)JObject.Parse(id)));
+                statements.Add(Stmt("DELETE FROM " + Quote(table) + " WHERE id IN (" + string.Join(", ", chunk.Select(_ => "?")) + ")", args));
+            }
+            statements.AddRange(BuildInserts(table, columns, toUpsert, "INSERT OR REPLACE"));
+
+            // Wszystkie zmiany tabeli w jednej transakcji.
             await ExecuteBatchAsync(http, statements, true, ct).ConfigureAwait(false);
-            return rows.Count;
+            return changes;
+        }
+
+        private static string RowKey(JToken hranaValue)
+        {
+            return hranaValue.ToString(Formatting.None);
+        }
+
+        private static JObject NormalizeHranaValue(JObject value)
+        {
+            string type = (string)value["type"];
+            switch (type)
+            {
+                case "integer":
+                    return new JObject { ["type"] = "integer", ["value"] = (string)value["value"] };
+                case "float":
+                    return new JObject { ["type"] = "float", ["value"] = (double)value["value"] };
+                case "text":
+                    return new JObject { ["type"] = "text", ["value"] = (string)value["value"] };
+                case "blob":
+                    return new JObject { ["type"] = "blob", ["base64"] = (string)value["base64"] };
+                default:
+                    return new JObject { ["type"] = "null" };
+            }
         }
 
         private async Task<int> SyncIncrementalAsync(HttpClient http, SQLiteConnection local, string table, CancellationToken ct)
@@ -337,15 +403,46 @@ namespace TemperatureAnalyser.CloudSync
         }
     }
 
+    public class TableChanges
+    {
+        public int Added { get; set; }
+        public int Updated { get; set; }
+        public int Deleted { get; set; }
+        public int Total { get { return Added + Updated + Deleted; } }
+    }
+
     public class SyncResult
     {
-        public int MirroredRows { get; set; }
+        private static readonly Dictionary<string, string> TableNames = new Dictionary<string, string>
+        {
+            { "GasDataCollection", "Odczyty licznika gazu" },
+            { "GasCounterExchange", "Wymiany licznika" },
+            { "Prices", "Ceny" },
+            { "GasDataCollectionImprooved", "Wirtualne odczyty licznika" }
+        };
+
         public int NewTemperatureRows { get; set; }
+        public Dictionary<string, TableChanges> Tables { get; } = new Dictionary<string, TableChanges>();
 
         public override string ToString()
         {
-            return "Wysłano nowych pomiarów temperatury: " + NewTemperatureRows + Environment.NewLine +
-                   "Odświeżono wierszy pozostałych tabel: " + MirroredRows;
+            var sb = new StringBuilder();
+            sb.AppendLine("Nowe pomiary temperatury: " + NewTemperatureRows);
+
+            var changed = Tables.Where(t => t.Value.Total > 0).ToList();
+            foreach (var t in changed)
+            {
+                string name;
+                if (!TableNames.TryGetValue(t.Key, out name))
+                    name = t.Key;
+                sb.AppendLine(name + ": dodano " + t.Value.Added + ", zmieniono " + t.Value.Updated + ", usunięto " + t.Value.Deleted);
+            }
+            if (changed.Count == 0)
+                sb.AppendLine("Odczyty gazu, wymiany licznika i ceny: bez zmian.");
+
+            if (NewTemperatureRows == 0 && changed.Count == 0)
+                sb.AppendLine().Append("Dane w chmurze były już aktualne.");
+            return sb.ToString().TrimEnd();
         }
     }
 
