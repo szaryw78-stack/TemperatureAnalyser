@@ -50,6 +50,7 @@
             this.btnAddVirtualGasCollection = new DevExpress.XtraBars.BarButtonItem();
             this.btnGasCounterExchange = new DevExpress.XtraBars.BarButtonItem();
             this.btnCloudSync = new DevExpress.XtraBars.BarButtonItem();
+            this.btnAnalysis = new DevExpress.XtraBars.BarButtonItem();
             this.dtFrom = new DevExpress.XtraBars.BarEditItem();
             this.repositoryItemDateEdit1 = new DevExpress.XtraEditors.Repository.RepositoryItemDateEdit();
             this.dtTo = new DevExpress.XtraBars.BarEditItem();
@@ -196,10 +197,11 @@
             this.btnAddVirtualGasCollection,
             this.btnGasCounterExchange,
             this.btnCloudSync,
+            this.btnAnalysis,
             this.dtFrom,
             this.dtTo});
             this.ribbonControl1.Location = new System.Drawing.Point(0, 0);
-            this.ribbonControl1.MaxItemId = 14;
+            this.ribbonControl1.MaxItemId = 15;
             this.ribbonControl1.Name = "ribbonControl1";
             this.ribbonControl1.Pages.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPage[] {
             this.ribbonPage1});
@@ -295,6 +297,14 @@
                         this.btnCloudSync.ImageOptions.SvgImage = ((DevExpress.Utils.Svg.SvgImage)(resources.GetObject("btnGetTemperatures.ImageOptions.SvgImage")));
                         this.btnCloudSync.Name = "btnCloudSync";
                         this.btnCloudSync.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.btnCloudSync_ItemClick);
+            // 
+            // btnAnalysis
+            // 
+            this.btnAnalysis.Caption = "Analiza";
+            this.btnAnalysis.Id = 14;
+            this.btnAnalysis.ImageOptions.SvgImage = ((DevExpress.Utils.Svg.SvgImage)(resources.GetObject("btnReport.ImageOptions.SvgImage")));
+            this.btnAnalysis.Name = "btnAnalysis";
+            this.btnAnalysis.ItemClick += new DevExpress.XtraBars.ItemClickEventHandler(this.btnAnalysis_ItemClick);
                         // 
             // dtFrom
             // 
@@ -360,6 +370,7 @@
             this.ribbonPageGroup2.ItemLinks.Add(this.dtFrom);
             this.ribbonPageGroup2.ItemLinks.Add(this.dtTo);
             this.ribbonPageGroup2.ItemLinks.Add(this.btnReport);
+            this.ribbonPageGroup2.ItemLinks.Add(this.btnAnalysis);
             this.ribbonPageGroup2.Name = "ribbonPageGroup2";
             this.ribbonPageGroup2.Text = "Raport";
             // 
@@ -852,6 +863,7 @@
         private DevExpress.XtraBars.BarButtonItem btnAddVirtualGasCollection;
         private DevExpress.XtraBars.BarButtonItem btnGasCounterExchange;
         private DevExpress.XtraBars.BarButtonItem btnCloudSync;
+        private DevExpress.XtraBars.BarButtonItem btnAnalysis;
         private DevExpress.XtraBars.Docking2010.Views.Tabbed.Document document4;
         private DevExpress.XtraBars.Docking.DockPanel dpBalance;
         private DevExpress.XtraBars.Docking.ControlContainer dockPanel4_Container;

@@ -310,6 +310,14 @@ namespace TemperatureAnalyser
             }
         }
 
+        private void btnAnalysis_ItemClick(object sender, DevExpress.XtraBars.ItemClickEventArgs e)
+        {
+            using (var frm = new Forms.GasAnalysisForm())
+            {
+                frm.ShowDialog(this);
+            }
+        }
+
         private async void btnCloudSync_ItemClick(object sender, DevExpress.XtraBars.ItemClickEventArgs e)
         {
             if (!cloudSync.IsConfigured)

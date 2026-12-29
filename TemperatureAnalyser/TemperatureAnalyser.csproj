@@ -87,6 +87,7 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Analysis\GasConsumptionAnalyzer.cs" />
     <Compile Include="ApplicationConfig.cs" />
     <Compile Include="CloudSync\TursoSync.cs" />
     <Compile Include="DataCollector\GasCounterExchange.cs" />
@@ -99,6 +100,12 @@
     </Compile>
     <Compile Include="Forms\AddGasCountercs.Designer.cs">
       <DependentUpon>AddGasCountercs.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\GasAnalysisForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\GasAnalysisForm.Designer.cs">
+      <DependentUpon>GasAnalysisForm.cs</DependentUpon>
     </Compile>
     <Compile Include="Forms\GasCounterExchangeForm.cs">
       <SubType>Form</SubType>
